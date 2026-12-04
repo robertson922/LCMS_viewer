@@ -150,11 +150,11 @@
     <div class="help">
       <h3>Så här använder du visaren</h3>
       <ol>
-        <li><b>Baspikskromatogrammet</b> visas överst.</li>
+        <li><b>Base peak chromatogram</b> visas överst.</li>
         <li><b>Klicka på en topp</b> i kromatogrammet för att visa masspektrumet (fullskan, MS1) vid den retentionstiden.</li>
         <li>Bläddra till föregående eller nästa skanning med <kbd>←</kbd> <kbd>→</kbd> eller knapparna.</li>
-        <li><b>Extraherat jonkromatogram (XIC):</b> skriv en jons m/z i rutan ”XIC m/z” ovanför kromatogrammet och klicka på Extrahera (eller tryck Enter), så ser du när jonen eluerar.</li>
-        <li><b>Dra</b> i sidled i en graf för att zooma och <b>dubbelklicka</b> för att zooma ut igen. Håll muspekaren över en topp för att se dess m/z och intensitet.</li>
+        <li><b>Extracted ion chromatogram (XIC):</b> skriv en jons m/z i rutan ”XIC m/z” ovanför kromatogrammet och klicka på Extrahera (eller tryck Enter), så ser du när jonen eluerar.</li>
+        <li><b>Dra</b> i sidled i ett spektrum eller kromatogram för att zooma och <b>dubbelklicka</b> för att zooma ut igen. Håll muspekaren över en topp för att se dess m/z och intensitet.</li>
         <li><b>Naturprodukter (LOTUS):</b> skriv ett släktnamn i panelen till höger, t.ex. <i>Ephedra</i>. Du får en lista med föreningar som har rapporterats från släktet, med struktur, summaformel och förväntat m/z. Kryssa i vilka jontyper som ska sökas, t.ex. [M+H]⁺ och [M+Na]⁺ (bara joner som passar filens polaritet visas). Föreningar vars jon finns som topp i det visade spektrumet markeras i grönt, både i listan och i spektrumet. Klicka på en förening för att se dess XIC och markera den i spektrumet; klicka igen, tryck Esc eller använd ”Avmarkera förening” för att ta bort markeringen. Kom ihåg att en massträff bara är ett förslag, inte en identifiering.</li>
       </ol>
       <p class="disclaimer"><b>Ansvarsfriskrivning:</b> Verktyget är framtaget för undervisning och tillhandahålls i befintligt skick, utan garantier av något slag. Upphovspersonen och Uppsala universitet ansvarar inte för fel i programmet eller för resultat och slutsatser som bygger på det. Kontrollera viktiga resultat med etablerad programvara.</p>
@@ -167,7 +167,7 @@
   <div class="maincol">
     <div class="panel">
       <div class="phead">
-        <h2>Baspikskromatogram</h2>
+        <h2>Base peak chromatogram</h2>
         <span class="spacer"></span>
         <span class="xicbox">
           XIC&nbsp;m/z <input type="number" id="xicMz" step="0.0001" placeholder="t.ex. 301.1410">
@@ -808,7 +808,7 @@ const chromCfg = {
     const leg = (c, t) => { ctx.fillStyle = c; ctx.fillRect(lx, ly + 3, 10, 10); ctx.fillStyle = '#374151'; ctx.fillText(t, lx + 15, ly + 1); ly += 17; };
     if (S.xic) {
       leg('#7b2cbf', `XIC m/z ${S.xic.mz.toFixed(4)} ± ${S.xic.ppm} ppm (max ${fmtInt(p.dmax)})`);
-      leg('rgba(156,163,175,.8)', 'Baspik (skalad)');
+      leg('rgba(156,163,175,.8)', 'Base peak chromatogram (skalad)');
     }
     // selected scan line
     const sel = S.selMs1 >= 0 ? S.spectra[S.selMs1] : null;
@@ -828,7 +828,7 @@ const chromCfg = {
   hover(p, x) {
     const S = state, rt = S.rt1; if (!rt.length) return null;
     const i = this.nearest(p.ux(x)), y = this.series();
-    const html = `RT <b>${rt[i].toFixed(3)}</b> min<br>${S.xic ? 'XIC' : 'Baspik'}: ${fmtInt(y[i])}` +
+    const html = `RT <b>${rt[i].toFixed(3)}</b> min<br>${S.xic ? 'XIC' : 'Base peak'}: ${fmtInt(y[i])}` +
       `<br><span style="color:#93c5fd">Klicka för att visa masspektrumet</span>`;
     return { x: p.px(rt[i]), y: p.py(y[i]), html };
   },
