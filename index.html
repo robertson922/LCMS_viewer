@@ -1123,6 +1123,8 @@ function cleanTaxonName(typed) {
   return name[0].toUpperCase() + name.slice(1).toLowerCase();
 }
 
+const TOO_BIG = 'sökningen blev för stor för Wikidata, som avbryter efter en minut (eller så var Wikidata tillfälligt överbelastad). ' +
+  'Stora familjer som Asteraceae och Fabaceae går oftast inte. Sök på ett släkte eller en art i stället';
 async function lotusSearch() {
   if (lotus.busy) return;
   const typed = $('#lotusTaxon').value.trim().replace(/\s+/g, ' ');
@@ -1147,8 +1149,18 @@ async function lotusSearch() {
     const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query),
       { headers: { Accept: 'application/sparql-results+json' }, signal: ctl.signal });
     if (!r.ok) throw new Error(r.status === 429 ? 'för många sökningar just nu, vänta en stund och försök igen'
-      : r.status >= 500 ? 'Wikidata hann inte svara (för stort släkte eller tillfälligt fel)' : 'HTTP ' + r.status);
-    const rows = (await r.json()).results.bindings;
+      : r.status >= 500 ? TOO_BIG : 'HTTP ' + r.status);
+    // When Wikidata hits its 60 s limit while already sending, the reply is cut off and a Java
+    // "TimeoutException" is appended, so it is not valid JSON even though the status is 200.
+    const body = await r.text();
+    if (/TimeoutException/.test(body.slice(-20000))) throw new Error(TOO_BIG);
+    let data;
+    try { data = JSON.parse(body); }
+    catch (e) {
+      try { data = JSON.parse(body.replace(/[\u0000-\u001f]/g, ' ')); }   // stray control characters in a name
+      catch (e2) { throw new Error('svaret från Wikidata var ofullständigt (sökningen var troligen för stor)'); }
+    }
+    const rows = data.results.bindings;
     const byQ = new Map();
     for (const b of rows) {
       const qid = b.compound.value.split('/').pop();
