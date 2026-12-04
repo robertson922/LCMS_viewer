@@ -1,0 +1,1334 @@
+﻿<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LC-MS-visare</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #ffffff; --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #1d5f9e; --accent-soft: #dbe8f5; --red: #d62828; --orange: #e8891c; --purple: #7b2cbf;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  .credit { font-size: 12px; color: var(--muted); cursor: help; }
+  .disclaimer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+  #fileName { font-weight: 600; }
+  #fileStats { color: var(--muted); font-size: 13px; }
+  main { padding: 16px 20px 40px; max-width: 1700px; margin: 0 auto; }
+  button, .btn { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 6px; border: 1px solid #cfd4dc;
+    background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  button:hover, .btn:hover { background: #f3f6fa; border-color: #b8c0cc; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #174f85; }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=number], input[type=text] { font: inherit; font-size: 13px; padding: 4px 7px; border: 1px solid #cfd4dc; border-radius: 6px; }
+  label { font-size: 13px; color: #374151; cursor: pointer; user-select: none; }
+
+  /* landing */
+  #landing { max-width: 860px; margin: 28px auto; }
+  #drop { border: 2px dashed #b6c2d1; border-radius: 14px; background: var(--panel); padding: 44px 24px; text-align: center; cursor: pointer; transition: .15s; }
+  #drop:hover, body.dragging #drop { border-color: var(--accent); background: #f4f8fc; }
+  #drop h2 { margin: 0 0 6px; font-size: 20px; }
+  #drop p { margin: 4px 0; color: var(--muted); }
+  #progressWrap { display: none; margin-top: 18px; }
+  #progressBar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+  #progressBar div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  #progressText { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .help { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 20px 14px; margin-top: 18px; }
+  .help h3 { font-size: 15px; margin: 16px 0 6px; }
+  .help ul, .help ol { margin: 4px 0; padding-left: 22px; }
+  .help li { margin: 3px 0; }
+  code, pre { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  pre { background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  .err { color: var(--red); font-weight: 600; margin-top: 12px; white-space: pre-wrap; }
+
+  /* app */
+  #app { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 8px; margin-bottom: 14px; min-width: 0; }
+  .phead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .phead h2 { font-size: 15px; margin: 0; font-weight: 650; }
+  .phead .info { color: #374151; font-size: 13px; }
+  .phead .spacer { flex: 1; }
+  .zoomout { padding: 4px 6px; line-height: 0; }
+  .zoomout svg { width: 17px; height: 17px; fill: none; stroke: #1f2937; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .hint { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+  .plot { position: relative; width: 100%; user-select: none; }
+  .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .plot canvas:last-child { cursor: crosshair; }
+  #chrom { height: 250px; }
+  #ms1 { height: 420px; }
+  .seg { display: inline-flex; border: 1px solid #cfd4dc; border-radius: 6px; overflow: hidden; }
+  .seg label { padding: 4px 10px; border-right: 1px solid #cfd4dc; }
+  .seg label:last-child { border-right: 0; }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: var(--accent); color: #fff; }
+  .xicbox { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .xicbox input { width: 96px; }
+  .xicbox input#xicPpm { width: 58px; }
+  #navbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+  .legend { display: inline-flex; gap: 12px; font-size: 12px; color: var(--muted); align-items: center; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+  #tip { position: fixed; pointer-events: none; background: rgba(17,24,39,.93); color: #fff; font-size: 12px; line-height: 1.4;
+    padding: 6px 9px; border-radius: 6px; z-index: 20; display: none; max-width: 300px; }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 16px;
+    border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
+  details.help summary { cursor: pointer; font-weight: 600; padding: 10px 0 4px; }
+  select { font: inherit; font-size: 13px; padding: 3px 5px; border: 1px solid #cfd4dc; border-radius: 6px; background: #fff; }
+  a { color: var(--accent); }
+
+  /* layout with the LOTUS side panel */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; align-items: start; }
+  @media (max-width: 1150px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  #lotus { position: sticky; top: 66px; max-height: calc(100vh - 80px); display: flex; flex-direction: column; padding-bottom: 10px; }
+  @media (max-width: 1150px) { #lotus { position: static; max-height: 80vh; } }
+  .ions { display: flex; flex-wrap: wrap; gap: 3px 14px; align-items: center; margin-top: 8px; font-size: 12.5px; }
+  .ions .ilab { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+  .ions label { font-size: 12.5px; white-space: nowrap; }
+  .lions { font-size: 12px; color: #4b5563; margin-top: 1px; }
+  .lform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  #lotusMinRel { width: 56px; }
+  #lotusTaxon { flex: 1; min-width: 150px; }
+  #lotusStatus { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .lhl { background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; border-radius: 6px; padding: 4px 8px; margin-bottom: 6px; }
+  .lrow.hl { background: #fef3c7; box-shadow: inset 0 0 0 2px #f59e0b; }
+  .lrow.hl:hover { background: #fde9a8; }
+  .lrow.flash { animation: lflash 1.2s ease-out; }
+  @keyframes lflash { 0%, 30% { background: #fcd34d; } 100% { background: #fef3c7; } }
+  #lotusList { position: relative; overflow-y: auto; flex: 1; min-height: 80px; margin: 8px -14px 0; border-top: 1px solid var(--line); }
+  .lrow { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 8px 14px; border-bottom: 1px solid #f0f1f3; cursor: pointer; }
+  .lrow:hover { background: #f6f8fb; }
+  .lrow.match { background: #edf9f0; }
+  .lrow.match:hover { background: #e1f4e6; }
+  .lrow.sel { box-shadow: inset 3px 0 0 var(--red); }
+  #lotusUnsel { color: #b91c1c; border-color: #f0b4b4; }
+  #lotusUnsel:hover { background: #fdf0f0; }
+  #lotusUnsel[hidden] { display: none; }
+  .lrow .pic { width: 96px; height: 72px; object-fit: contain; background: #fff; border-radius: 4px; }
+  .lname { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+  .lname a { font-weight: 400; font-size: 12px; text-decoration: none; margin-left: 4px; }
+  .lmeta { font-size: 12px; color: #4b5563; margin-top: 2px; }
+  .lmatch { font-size: 12px; color: #15803d; font-weight: 600; margin-top: 2px; }
+  .lmore { font-size: 12px; color: var(--muted); padding: 10px 14px; }
+  .lcite { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  kbd { font-family: inherit; font-size: 11px; border: 1px solid #cfd4dc; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LC-MS-visare</h1>
+  <span class="credit" title="Verktyget är framtaget för undervisning och tillhandahålls i befintligt skick, utan garantier av något slag. Upphovspersonen och Uppsala universitet ansvarar inte för fel i programmet eller för resultat och slutsatser som bygger på det.">Skapad av Luke Robertson, Uppsala universitet · Endast för undervisning, utan garantier</span>
+  <span class="sub" id="subtitle">Öppna en mzML- eller mzXML-fil</span>
+  <span class="spacer"></span>
+  <span id="fileName"></span>
+  <span id="fileStats"></span>
+  <button id="openBtn" class="primary">Öppna fil…</button>
+  <input type="file" id="fileInput" accept=".mzML,.mzml,.mzXML,.mzxml,.gz" hidden>
+</header>
+
+<main>
+  <!-- ======= landing / instructions ======= -->
+  <section id="landing">
+    <div id="drop">
+      <h2>Släpp en <code>.mzML</code>- eller <code>.mzXML</code>-fil här</h2>
+      <p>eller klicka för att välja en fil.</p>
+      <p style="font-size:12.5px">Filen läses bara i din webbläsare. Ingenting laddas upp.</p>
+      <div id="progressWrap">
+        <div id="progressBar"><div></div></div>
+        <div id="progressText"></div>
+      </div>
+      <div id="loadError" class="err"></div>
+    </div>
+
+    <div class="help">
+      <h3>Så här använder du visaren</h3>
+      <ol>
+        <li><b>Baspikskromatogrammet</b> visas överst.</li>
+        <li><b>Klicka på en topp</b> i kromatogrammet för att visa masspektrumet (fullskan, MS1) vid den retentionstiden.</li>
+        <li>Bläddra till föregående eller nästa skanning med <kbd>←</kbd> <kbd>→</kbd> eller knapparna.</li>
+        <li><b>Extraherat jonkromatogram (XIC):</b> skriv en jons m/z i rutan ”XIC m/z” ovanför kromatogrammet och klicka på Extrahera (eller tryck Enter), så ser du när jonen eluerar.</li>
+        <li><b>Dra</b> i sidled i en graf för att zooma och <b>dubbelklicka</b> för att zooma ut igen. Håll muspekaren över en topp för att se dess m/z och intensitet.</li>
+        <li><b>Naturprodukter (LOTUS):</b> skriv ett släktnamn i panelen till höger, t.ex. <i>Ephedra</i>. Du får en lista med föreningar som har rapporterats från släktet, med struktur, summaformel och förväntat m/z. Kryssa i vilka jontyper som ska sökas, t.ex. [M+H]⁺ och [M+Na]⁺ (bara joner som passar filens polaritet visas). Föreningar vars jon finns som topp i det visade spektrumet markeras i grönt, både i listan och i spektrumet. Klicka på en förening för att se dess XIC och markera den i spektrumet; klicka igen, tryck Esc eller använd ”Avmarkera förening” för att ta bort markeringen. Kom ihåg att en massträff bara är ett förslag, inte en identifiering.</li>
+      </ol>
+      <p class="disclaimer"><b>Ansvarsfriskrivning:</b> Verktyget är framtaget för undervisning och tillhandahålls i befintligt skick, utan garantier av något slag. Upphovspersonen och Uppsala universitet ansvarar inte för fel i programmet eller för resultat och slutsatser som bygger på det. Kontrollera viktiga resultat med etablerad programvara.</p>
+    </div>
+  </section>
+
+  <!-- ======= viewer ======= -->
+  <section id="app">
+  <div class="layout">
+  <div class="maincol">
+    <div class="panel">
+      <div class="phead">
+        <h2>Baspikskromatogram</h2>
+        <span class="spacer"></span>
+        <span class="xicbox">
+          XIC&nbsp;m/z <input type="number" id="xicMz" step="0.0001" placeholder="t.ex. 301.1410">
+          ± <input type="number" id="xicPpm" value="10" min="0.5" step="1"> ppm
+          <button id="xicBtn">Extrahera</button>
+          <button id="xicClear" disabled>Rensa</button>
+        </span>
+        <button class="zoomout" id="chromReset" title="Zooma ut till hela kromatogrammet" aria-label="Zooma ut"><svg viewBox="0 0 16 16"><path d="M6 6 2 2M2 5.5V2h3.5M10 6l4-4M10.5 2H14v3.5M6 10l-4 4M2 10.5V14h3.5M10 10l4 4M14 10.5V14h-3.5"/></svg></button>
+      </div>
+      <div class="plot" id="chrom"></div>
+      <p class="hint" id="chromHint"></p>
+    </div>
+
+    <div id="navbar">
+      <button id="prevBtn" title="Föregående skanning (←)">◀ Föregående skanning</button>
+      <button id="nextBtn" title="Nästa skanning (→)">Nästa skanning ▶</button>
+    </div>
+
+    <div class="panel">
+      <div class="phead">
+        <h2>Masspektrum (fullskan, MS1)</h2>
+        <span class="info" id="ms1Info"></span>
+        <span class="spacer"></span>
+        <button id="lotusUnsel" hidden title="Ta bort den markerade föreningen från spektrumet (Esc)">✕ Avmarkera förening</button>
+        <button id="copyMs1"title="Kopiera topplistan (m/z, intensitet) till urklipp">Kopiera toppar</button>
+        <button class="zoomout" id="ms1Reset" title="Zooma ut till hela spektrumet" aria-label="Zooma ut"><svg viewBox="0 0 16 16"><path d="M6 6 2 2M2 5.5V2h3.5M10 6l4-4M10.5 2H14v3.5M6 10l-4 4M2 10.5V14h3.5M10 10l4 4M14 10.5V14h-3.5"/></svg></button>
+      </div>
+      <div class="plot" id="ms1"></div>
+      <p class="hint">Håll muspekaren över en topp för att se dess m/z · gröna trianglar är LOTUS-träffar: håll muspekaren över för namnet, klicka för att visa dem i listan · dra för att zooma · dubbelklicka för att återställa</p>
+    </div>
+
+    <details class="help">
+      <summary>Hjälp</summary>
+      <div id="helpCopy"></div>
+    </details>
+  </div>
+
+  <aside class="panel" id="lotus">
+    <div class="phead"><h2>Naturprodukter (LOTUS)</h2></div>
+    <form class="lform" id="lotusForm">
+      <input type="text" id="lotusTaxon" placeholder="Släkte eller art, t.ex. Ephedra sinica" autocomplete="off" spellcheck="false">
+      <button type="submit" class="primary" id="lotusBtn">Sök</button>
+    </form>
+    <div id="lotusIons">
+      <div class="ions" data-pol="+">
+        <span class="ilab">Joner att söka efter (positivt läge):</span>
+        <label><input type="checkbox" value="M+H"> [M+H]⁺</label>
+        <label><input type="checkbox" value="M+Na"> [M+Na]⁺</label>
+        <label><input type="checkbox" value="2M+H"> [2M+H]⁺</label>
+        <label><input type="checkbox" value="2M+Na"> [2M+Na]⁺</label>
+      </div>
+      <div class="ions" data-pol="−">
+        <span class="ilab">Joner att söka efter (negativt läge):</span>
+        <label><input type="checkbox" value="M-H"> [M−H]⁻</label>
+        <label><input type="checkbox" value="M+Cl"> [M+Cl]⁻</label>
+        <label><input type="checkbox" value="M+HCOO"> [M+HCOO]⁻</label>
+        <label><input type="checkbox" value="2M-H"> [2M−H]⁻</label>
+      </div>
+    </div>
+    <div class="lform">
+      <label title="Hur hög en topp måste vara (i procent av baspiken) för att räknas som träff">Träff vid topp ≥
+        <input type="number" id="lotusMinRel" value="5" min="0" max="100" step="1"> % av baspiken</label>
+    </div>
+    <div class="lform">
+      <label><input type="checkbox" id="lotusOnly"> Visa bara träffar i spektrumet</label>
+    </div>
+    <div id="lotusStatus">Skriv ett släktnamn (eller artnamn) för att se föreningar som har rapporterats från det.
+      Föreningar vars jon finns som topp i det visade spektrumet markeras i grönt. Klicka på en förening för att se dess XIC.</div>
+    <div id="lotusList"></div>
+    <div class="lcite">Data: <a href="https://lotus.naturalproducts.net/" target="_blank" rel="noopener">LOTUS</a>
+      (Rutz m.fl. 2022, <i>eLife</i>) via <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a>, CC0.
+      Strukturbilder: <a href="https://www.simolecule.com/cdkdepict/" target="_blank" rel="noopener">CDK Depict</a>.
+      Bara namnet du söker på skickas till Wikidata, aldrig dina MS-data.</div>
+  </aside>
+  </div>
+  </section>
+</main>
+
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   LC-MS viewer, full scans (MS1) only: reads mzML / mzXML (zlib or
+   uncompressed, 32/64-bit, optionally gzipped) entirely in the browser.
+   MS/MS scans in the file are skipped. The DDA version is index_DDA.html.
+   ===================================================================== */
+
+const $ = s => document.querySelector(s);
+
+const state = {
+  spectra: [], byId: new Map(), ms1: [], ms2: [],
+  rt1: null, tic: null, bpc: null, rt2: null,
+  xic: null, selMs1: -1, selMs2: -1, name: ''
+};
+
+/* ---------------- small helpers ---------------- */
+function lowerBound(a, v) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < v) lo = m + 1; else hi = m; } return lo; }
+function upperBound(a, v) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= v) lo = m + 1; else hi = m; } return lo; }
+function fmtInt(v) {
+  if (!isFinite(v)) return '–';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a >= 1e4 || a < 0.01) return v.toExponential(2).replace('e+', 'e');
+  return a < 10 ? v.toFixed(2) : v.toFixed(0);
+}
+function niceStep(range, n) {
+  const raw = range / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+function chargeStr(z) { return z ? `${Math.abs(z)}${z < 0 ? '−' : '+'}` : '?'; }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.opacity = 0, 1800); }
+const tip = $('#tip');
+function showTip(html, e) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 6) x = e.clientX - w - 14;
+  if (y + h > innerHeight - 6) y = e.clientY - h - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+
+/* =====================================================================
+   PARSING
+   ===================================================================== */
+const attrRe = new Map();
+function attr(tag, name) {
+  let re = attrRe.get(name);
+  if (!re) { re = new RegExp('\\s' + name + '="([^"]*)"'); attrRe.set(name, re); }
+  const m = tag.match(re); return m ? m[1] : null;
+}
+function cvTag(block, acc) {
+  const i = block.indexOf('accession="' + acc + '"');
+  if (i < 0) return null;
+  return block.slice(block.lastIndexOf('<', i), block.indexOf('>', i));
+}
+function cvVal(block, acc) { const t = cvTag(block, acc); return t ? attr(t, 'value') : null; }
+function has(block, acc) { return block.indexOf('"' + acc + '"') >= 0; }
+function num(v) { if (v === null || v === undefined || v === '') return null; const x = parseFloat(v); return isFinite(x) ? x : null; }
+
+function activationName(b) {
+  if (has(b, 'MS:1000422') || has(b, 'MS:1002481')) return 'HCD';
+  if (has(b, 'MS:1000598')) return 'ETD';
+  if (has(b, 'MS:1000599')) return 'PQD';
+  if (has(b, 'MS:1000133')) return 'CID';
+  return null;
+}
+
+/* ---- mzML ---- */
+function extractMzml(buf, out) {
+  let pos = 0;
+  for (;;) {
+    const e = buf.indexOf('</spectrum>', pos);
+    if (e < 0) break;
+    const s = buf.lastIndexOf('<spectrum ', e);
+    out.push(buf.slice(s, e + 11));
+    pos = e + 11;
+  }
+  return pos;
+}
+
+function parseMzmlSpectrum(block) {
+  const open = block.slice(0, block.indexOf('>') + 1);
+  const bdl = block.indexOf('<binaryDataArrayList');
+  const head = bdl >= 0 ? block.slice(0, bdl) : block;
+  const id = attr(open, 'id') || '';
+  const index = num(attr(open, 'index'));
+  const scanM = id.match(/scan=(\d+)/);
+  const sp = {
+    id, ms: num(cvVal(head, 'MS:1000511')) || 1,
+    scan: scanM ? +scanM[1] : (index !== null ? index + 1 : null),
+    centroid: has(head, 'MS:1000127') ? true : has(head, 'MS:1000128') ? false : null,
+    polarity: has(head, 'MS:1000130') ? '+' : has(head, 'MS:1000129') ? '−' : '',
+    filter: cvVal(head, 'MS:1000512'),
+    winLo: num(cvVal(head, 'MS:1000501')), winHi: num(cvVal(head, 'MS:1000500')),
+    prec: null, parent: null
+  };
+  // retention time
+  const rtTag = cvTag(head, 'MS:1000016');
+  sp.rt = NaN;
+  if (rtTag) {
+    const v = num(attr(rtTag, 'value')), unit = (attr(rtTag, 'unitName') || '') + (attr(rtTag, 'unitAccession') || '');
+    if (v !== null) sp.rt = /second|UO:0000010/.test(unit) ? v / 60 : /hour|UO:0000032/.test(unit) ? v * 60 : v;
+  }
+  // precursor
+  const pi = head.search(/<precursor[\s>]/);
+  if (pi >= 0) {
+    let pe = head.indexOf('</precursor>', pi); if (pe < 0) pe = head.length;
+    const pb = head.slice(pi, pe);
+    const ref = attr(pb.slice(0, pb.indexOf('>') + 1), 'spectrumRef');
+    const target = num(cvVal(pb, 'MS:1000827')), lo = num(cvVal(pb, 'MS:1000828')), hi = num(cvVal(pb, 'MS:1000829'));
+    const mz = num(cvVal(pb, 'MS:1000744')) ?? target;
+    if (mz !== null) {
+      sp.prec = {
+        mz, z: num(cvVal(pb, 'MS:1000041')), ref,
+        iso: (target !== null && lo !== null && hi !== null) ? [target - lo, target + hi] : null,
+        act: activationName(pb), ce: num(cvVal(pb, 'MS:1000045'))
+      };
+    }
+  }
+  // binary arrays
+  sp._enc = [];
+  if (bdl >= 0) {
+    const parts = block.slice(bdl).split('<binaryDataArray ').slice(1);
+    for (const a of parts) {
+      const type = has(a, 'MS:1000514') ? 'mz' : has(a, 'MS:1000515') ? 'int' : null;
+      if (!type) continue;
+      if (/"MS:100231[2-4]"/.test(a) || /"MS:100274[6-9]"/.test(a))
+        throw new Error('Filen använder numpress-komprimering, som inte stöds.');
+      const bi = a.indexOf('<binary>');
+      const b64 = bi < 0 ? '' : a.slice(bi + 8, a.indexOf('</binary>', bi));
+      const bits = has(a, 'MS:1000523') ? 64 : has(a, 'MS:1000519') ? 'i32' : has(a, 'MS:1000522') ? 'i64' : 32;
+      sp._enc.push({ type, b64, bits, zlib: has(a, 'MS:1000574'), le: true });
+    }
+  }
+  return sp;
+}
+
+/* ---- mzXML ---- */
+function extractMzxml(buf, out) {
+  let pos = 0;
+  for (;;) {
+    const pk = buf.indexOf('<peaks', pos);
+    if (pk < 0) break;
+    const tagEnd = buf.indexOf('>', pk);
+    if (tagEnd < 0) break;
+    let end;
+    if (buf[tagEnd - 1] === '/') end = tagEnd + 1;
+    else { const e = buf.indexOf('</peaks>', tagEnd); if (e < 0) break; end = e + 8; }
+    let s = Math.max(buf.lastIndexOf('<scan ', pk), buf.lastIndexOf('<scan\n', pk), buf.lastIndexOf('<scan\r', pk), buf.lastIndexOf('<scan\t', pk));
+    if (s >= pos) out.push(buf.slice(s, end));
+    pos = end;
+  }
+  return pos;
+}
+
+function parseMzxmlScan(block) {
+  const open = block.slice(0, block.indexOf('>') + 1);
+  const n = num(attr(open, 'num'));
+  const rtS = attr(open, 'retentionTime') || '';
+  const rtm = rtS.match(/PT([\d.eE+-]+)([SMH]?)/i);
+  let rt = NaN;
+  if (rtm) { rt = parseFloat(rtm[1]); const u = (rtm[2] || 'S').toUpperCase(); rt = u === 'S' ? rt / 60 : u === 'H' ? rt * 60 : rt; }
+  const cen = attr(open, 'centroided');
+  const sp = {
+    id: 'scan=' + n, scan: n, ms: num(attr(open, 'msLevel')) || 1, rt,
+    centroid: cen === null ? null : cen === '1' || cen === 'true',
+    polarity: attr(open, 'polarity') === '-' ? '−' : attr(open, 'polarity') === '+' ? '+' : '',
+    filter: attr(open, 'filterLine'),
+    winLo: num(attr(open, 'startMz')), winHi: num(attr(open, 'endMz')),
+    prec: null, parent: null, _enc: []
+  };
+  const pm = block.match(/<precursorMz([^>]*)>([^<]*)<\/precursorMz>/);
+  if (pm) {
+    const mz = num(pm[2].trim()), w = num(attr(pm[1], 'windowWideness'));
+    const psn = attr(pm[1], 'precursorScanNum');
+    sp.prec = {
+      mz, z: num(attr(pm[1], 'precursorCharge')), ref: psn ? 'scan=' + psn : null,
+      iso: w ? [mz - w / 2, mz + w / 2] : null,
+      act: attr(pm[1], 'activationMethod'), ce: num(attr(open, 'collisionEnergy'))
+    };
+  }
+  const pk = block.match(/<peaks([^>]*?)(?:\/>|>([^<]*)<\/peaks>)/);
+  if (pk) {
+    const a = pk[1];
+    const ct = attr(a, 'compressionType') || 'none';
+    sp._enc.push({ type: 'pairs', b64: pk[2] || '', bits: +(attr(a, 'precision') || 32),
+      zlib: ct === 'zlib', le: (attr(a, 'byteOrder') || 'network') !== 'network' });
+  }
+  return sp;
+}
+
+/* ---- binary decoding ---- */
+function b64ToBytes(s) {
+  if (Uint8Array.fromBase64) { try { return Uint8Array.fromBase64(s); } catch (e) { /* fall through */ } }
+  const bin = atob(s.replace(/\s+/g, '')), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+async function inflate(u8) {
+  const out = new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate')));
+  return new Uint8Array(await out.arrayBuffer());
+}
+function toNumbers(u8, bits, le) {
+  const size = (bits === 64 || bits === 'i64') ? 8 : 4, n = Math.floor(u8.byteLength / size);
+  if (le && bits === 64 && u8.byteOffset % 8 === 0) return new Float64Array(u8.buffer, u8.byteOffset, n);
+  if (le && bits === 32 && u8.byteOffset % 4 === 0) return new Float32Array(u8.buffer, u8.byteOffset, n);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const o = i * size;
+    out[i] = bits === 64 ? dv.getFloat64(o, le) : bits === 32 ? dv.getFloat32(o, le)
+           : bits === 'i32' ? dv.getInt32(o, le) : Number(dv.getBigInt64(o, le));
+  }
+  return out;
+}
+async function decodeOne(enc) {
+  const s = enc.b64.trim();
+  if (!s) return new Float64Array(0);
+  let u8 = b64ToBytes(s);
+  if (enc.zlib) u8 = await inflate(u8);
+  return toNumbers(u8, enc.bits, enc.le);
+}
+async function decodeSpectrum(sp) {
+  let mz = new Float64Array(0), it = new Float32Array(0);
+  for (const enc of sp._enc) {
+    const arr = await decodeOne(enc);
+    if (enc.type === 'mz') mz = arr;
+    else if (enc.type === 'int') it = arr;
+    else { // interleaved m/z-intensity pairs (mzXML)
+      const n = arr.length >> 1; mz = new Float64Array(n); it = new Float32Array(n);
+      for (let i = 0; i < n; i++) { mz[i] = arr[2 * i]; it[i] = arr[2 * i + 1]; }
+    }
+  }
+  const n = Math.min(mz.length, it.length);
+  if (mz.length !== n) mz = mz.subarray(0, n);
+  if (it.length !== n) it = it.subarray(0, n);
+  // make sure m/z is sorted (it nearly always is)
+  for (let i = 1; i < n; i++) if (mz[i] < mz[i - 1]) {
+    const ord = Array.from({ length: n }, (_, k) => k).sort((a, b) => mz[a] - mz[b]);
+    const m2 = new Float64Array(n), i2 = new Float32Array(n);
+    ord.forEach((k, j) => { m2[j] = mz[k]; i2[j] = it[k]; });
+    mz = m2; it = i2; break;
+  }
+  let tic = 0, bpi = 0, bpmz = null;
+  for (let i = 0; i < n; i++) { tic += it[i]; if (it[i] > bpi) { bpi = it[i]; bpmz = mz[i]; } }
+  sp.mz = mz; sp.int = it; sp.tic = tic; sp.bpi = bpi; sp.bpmz = bpmz;
+  delete sp._enc;
+  return sp;
+}
+
+/* ---- streaming loader ---- */
+async function loadStream(name, size, stream) {
+  $('#loadError').textContent = '';
+  $('#progressWrap').style.display = 'block';
+  setProgress(0, 'Läser…');
+  Object.assign(state, { spectra: [], byId: new Map(), ms1: [], ms2: [], xic: null, selMs1: -1, selMs2: -1, name });
+  let bytes = 0;
+  let s = stream.pipeThrough(new TransformStream({ transform(ch, ctl) { bytes += ch.byteLength; ctl.enqueue(ch); } }));
+  if (/\.gz$/i.test(name)) s = s.pipeThrough(new DecompressionStream('gzip'));
+  const reader = s.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '', fmt = null, lastMs1 = -1, lastUi = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (value) buf += value;
+      if (!fmt) {
+        if (/<(indexed)?mzML[\s>]/.test(buf)) fmt = 'mzml';
+        else if (/<mzXML[\s>]/.test(buf)) fmt = 'mzxml';
+        else if (buf.length > 200000 || done) throw new Error('Det här ser inte ut som en mzML- eller mzXML-fil.');
+        if (!fmt) continue;
+      }
+      const blocks = [];
+      const pos = fmt === 'mzml' ? extractMzml(buf, blocks) : extractMzxml(buf, blocks);
+      buf = buf.slice(pos);
+      // full scans only: MS/MS spectra are skipped without being decoded
+      const parsed = blocks.map(fmt === 'mzml' ? parseMzmlSpectrum : parseMzxmlScan).filter(sp => sp.ms === 1);
+      await Promise.all(parsed.map(decodeSpectrum));
+      for (const sp of parsed) {
+        const i = state.spectra.length;
+        if (!isFinite(sp.rt)) sp.rt = i; // fallback
+        state.spectra.push(sp); state.byId.set(sp.id, i);
+      }
+      const now = performance.now();
+      if (now - lastUi > 120) {
+        lastUi = now;
+        setProgress(size ? bytes / size : 0, `Läser… ${state.spectra.length.toLocaleString('sv-SE')} spektra`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+      if (fmt === 'mzml' && buf.indexOf('</spectrumList>') >= 0) { reader.cancel().catch(() => {}); break; }
+      if (done) break;
+    }
+  } catch (e) {
+    console.error(e);
+    $('#loadError').textContent = 'Kunde inte läsa filen: ' + (e.message || e);
+    $('#progressWrap').style.display = 'none';
+    return;
+  }
+  if (!state.spectra.length) {
+    $('#loadError').textContent = 'Inga spektra hittades i filen.';
+    $('#progressWrap').style.display = 'none';
+    return;
+  }
+  finishLoad();
+}
+function setProgress(f, text) {
+  $('#progressBar div').style.width = Math.min(100, f * 100).toFixed(1) + '%';
+  $('#progressText').textContent = text;
+}
+
+function finishLoad() {
+  const S = state;
+  // Waters files: MS1 scans from more than one "function" means the extra function(s)
+  // hold lockmass (reference) scans. Keep only the function with the most MS1 scans.
+  const fnOf = s => { const m = s.id.match(/function=(\d+)/); return m ? m[1] : ''; };
+  const ms1PerFn = new Map();
+  for (const s of S.spectra) if (s.ms === 1) { const f = fnOf(s); ms1PerFn.set(f, (ms1PerFn.get(f) || 0) + 1); }
+  let surveyFn = null;
+  if (ms1PerFn.size > 1) surveyFn = [...ms1PerFn.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  S.lockmass = 0;
+  S.ms1 = [];
+  S.spectra.forEach((s, i) => {
+    if (surveyFn !== null && fnOf(s) !== surveyFn) { s.lockmass = true; S.lockmass++; }
+    else S.ms1.push(i);
+  });
+  S.ms1.sort((a, b) => S.spectra[a].rt - S.spectra[b].rt || a - b);
+  if (!S.ms1.length) {
+    $('#loadError').textContent = 'Filen innehåller inga fullskanningar (MS1).';
+    $('#progressWrap').style.display = 'none';
+    return;
+  }
+  S.rt1 = Float64Array.from(S.ms1, i => S.spectra[i].rt);
+  S.bpc = Float64Array.from(S.ms1, i => S.spectra[i].bpi);
+  $('#landing').style.display = 'none';
+  $('#app').style.display = 'block';
+  $('#helpCopy').innerHTML = $('.help').innerHTML;
+  $('#progressWrap').style.display = 'none';
+  $('#fileName').textContent = S.name;
+  $('#subtitle').textContent = '';
+  const cen = S.spectra.some(s => s.centroid === false) ? 'profildata' : 'centroiderade data';
+  $('#fileStats').textContent = `${S.ms1.length.toLocaleString('sv-SE')} fullskanningar · ${cen}` +
+    (S.lockmass ? ` · ${S.lockmass} lockmass-skanningar utelämnade` : '');
+  $('#openBtn').textContent = 'Öppna en annan fil…';
+  clearXic(false);
+  chromPlot.view = null; ms1Plot.view = null;
+  // LOTUS ion choices: only the polarities present in the file; [M+H]⁺ / [M−H]⁻ ticked by default
+  const pols = new Set(S.ms1.map(k => S.spectra[k].polarity || ''));
+  const hasNeg = pols.has('−'), hasPos = pols.has('+') || !hasNeg;
+  for (const g of document.querySelectorAll('#lotusIons .ions')) {
+    g.style.display = (g.dataset.pol === '+' ? hasPos : hasNeg) ? '' : 'none';
+  }
+  for (const cb of document.querySelectorAll('#lotusIons input')) cb.checked = cb.value === 'M+H' || cb.value === 'M-H';
+  // start on the scan at the highest point of the base peak chromatogram
+  let bi = 0;
+  for (let j = 1; j < S.bpc.length; j++) if (S.bpc[j] > S.bpc[bi]) bi = j;
+  selectMs1(S.ms1[bi]);
+  chromPlot.resize(); ms1Plot.resize();
+}
+
+/* =====================================================================
+   PLOTTING
+   ===================================================================== */
+class Plot {
+  constructor(wrap, cfg) {
+    this.wrap = wrap; this.cfg = cfg;
+    this.base = document.createElement('canvas'); this.over = document.createElement('canvas');
+    wrap.append(this.base, this.over);
+    this.m = { l: 64, r: 16, t: 14, b: 40 };
+    this.view = null; this.drag = null; this.hover = null; this.W = 0; this.H = 0;
+    new ResizeObserver(() => this.resize()).observe(wrap);
+    this.over.addEventListener('mousedown', e => this.down(e));
+    window.addEventListener('mousemove', e => this.move(e));
+    window.addEventListener('mouseup', e => this.up(e));
+    this.over.addEventListener('mouseleave', () => { if (!this.drag) { this.hover = null; this.drawOver(); hideTip(); } });
+    this.over.addEventListener('dblclick', () => { this.view = null; this.render(); });
+  }
+  resize() {
+    const r = this.wrap.getBoundingClientRect(); if (!r.width) return;
+    this.W = r.width; this.H = r.height;
+    const d = window.devicePixelRatio || 1;
+    for (const c of [this.base, this.over]) {
+      c.width = Math.round(this.W * d); c.height = Math.round(this.H * d);
+      c.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+    }
+    this.render();
+  }
+  get pw() { return this.W - this.m.l - this.m.r; }
+  get ph() { return this.H - this.m.t - this.m.b; }
+  px(x) { return this.m.l + (x - this.xr[0]) / (this.xr[1] - this.xr[0]) * this.pw; }
+  ux(px) { return this.xr[0] + (px - this.m.l) / this.pw * (this.xr[1] - this.xr[0]); }
+  py(y) { return this.H - this.m.b - y / this.ymax * this.ph; }
+  local(e) { const r = this.over.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  inPlot(x, y) { return x >= this.m.l && x <= this.W - this.m.r && y >= this.m.t && y <= this.H - this.m.b; }
+
+  render() {
+    if (this.resetBtn) this.resetBtn.disabled = !this.view;
+    const ctx = this.base.getContext('2d');
+    ctx.clearRect(0, 0, this.W, this.H);
+    const full = this.cfg.fullRange();
+    if (!full || !this.W) {
+      this.xr = null;
+      ctx.fillStyle = '#9ca3af'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(this.cfg.emptyText(), this.W / 2, this.H / 2);
+      this.drawOver(); return;
+    }
+    this.xr = this.view || full;
+    this.dmax = this.cfg.yMax(this) || 1;
+    this.ymax = this.dmax * (this.cfg.headroom || 1.1);
+    drawAxes(ctx, this);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(this.m.l, this.m.t - 12, this.pw, this.ph + 12); ctx.clip();
+    this.cfg.draw(ctx, this);
+    ctx.restore();
+    this.drawOver();
+  }
+  drawOver() {
+    const ctx = this.over.getContext('2d');
+    ctx.clearRect(0, 0, this.W, this.H);
+    if (!this.xr) return;
+    if (this.drag && this.drag.moved) {
+      const a = Math.max(this.m.l, Math.min(this.drag.x0, this.drag.x1)), b = Math.min(this.W - this.m.r, Math.max(this.drag.x0, this.drag.x1));
+      ctx.fillStyle = 'rgba(29,95,158,.12)'; ctx.strokeStyle = 'rgba(29,95,158,.6)';
+      ctx.fillRect(a, this.m.t, b - a, this.ph); ctx.strokeRect(a + .5, this.m.t + .5, b - a, this.ph);
+    } else if (this.hover && this.cfg.drawHover) this.cfg.drawHover(ctx, this, this.hover);
+  }
+  down(e) {
+    if (e.button !== 0 || !this.xr) return;
+    const [x, y] = this.local(e);
+    if (!this.inPlot(x, y)) return;
+    this.drag = { x0: x, x1: x, moved: false };
+    e.preventDefault();
+  }
+  move(e) {
+    if (!this.xr) return;
+    const [x, y] = this.local(e);
+    if (this.drag) {
+      this.drag.x1 = x;
+      if (Math.abs(x - this.drag.x0) > 4) this.drag.moved = true;
+      hideTip(); this.drawOver(); return;
+    }
+    if (e.target !== this.over) return;
+    if (!this.inPlot(x, y) || !this.cfg.hover) { if (this.hover) { this.hover = null; this.drawOver(); } hideTip(); return; }
+    const h = this.cfg.hover(this, x, y);
+    this.hover = h; this.drawOver();
+    if (h && h.html) showTip(h.html, e); else hideTip();
+  }
+  up(e) {
+    if (!this.drag) return;
+    const d = this.drag; this.drag = null;
+    if (d.moved) {
+      let a = this.ux(Math.max(this.m.l, Math.min(d.x0, d.x1))), b = this.ux(Math.min(this.W - this.m.r, Math.max(d.x0, d.x1)));
+      const minW = this.cfg.minWidth || 1e-3;
+      if (b - a < minW) { const c = (a + b) / 2; a = c - minW / 2; b = c + minW / 2; }
+      this.view = [a, b]; this.render();
+    } else {
+      this.drawOver();
+      if (this.cfg.click) this.cfg.click(this, this.ux(d.x0), e);
+    }
+  }
+}
+
+function drawAxes(ctx, p) {
+  const { l, r, t, b } = p.m, W = p.W, H = p.H;
+  ctx.font = '11px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.lineWidth = 1;
+  // x
+  const [x0, x1] = p.xr;
+  const step = niceStep(x1 - x0, p.pw / 85);
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let k = Math.ceil(x0 / step); k * step <= x1 + 1e-9; k++) {
+    const v = k * step, x = Math.round(p.px(v)) + .5;
+    ctx.strokeStyle = '#f0f1f3'; ctx.beginPath(); ctx.moveTo(x, t); ctx.lineTo(x, H - b); ctx.stroke();
+    ctx.strokeStyle = '#9ca3af'; ctx.beginPath(); ctx.moveTo(x, H - b); ctx.lineTo(x, H - b + 4); ctx.stroke();
+    ctx.fillStyle = '#4b5563'; ctx.fillText(v.toFixed(dec), x, H - b + 6);
+  }
+  // y
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const yt = [];
+  if (p.cfg.yRel) for (let v = 0; v <= 100; v += 20) yt.push([p.dmax * v / 100, String(v)]);
+  else { const s = niceStep(p.dmax, p.ph / 45); for (let v = 0; v <= p.ymax * 1.0001; v += s) yt.push([v, fmtInt(v)]); }
+  for (const [v, lab] of yt) {
+    const y = Math.round(p.py(v)) + .5;
+    if (y < t - 1) continue;
+    ctx.strokeStyle = '#f0f1f3'; ctx.beginPath(); ctx.moveTo(l, y); ctx.lineTo(W - r, y); ctx.stroke();
+    ctx.strokeStyle = '#9ca3af'; ctx.beginPath(); ctx.moveTo(l - 4, y); ctx.lineTo(l, y); ctx.stroke();
+    ctx.fillStyle = '#4b5563'; ctx.fillText(lab, l - 7, y);
+  }
+  ctx.strokeStyle = '#6b7280';
+  ctx.beginPath(); ctx.moveTo(l + .5, t); ctx.lineTo(l + .5, H - b + .5); ctx.lineTo(W - r, H - b + .5); ctx.stroke();
+  // labels
+  ctx.fillStyle = '#374151'; ctx.font = '12px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText(p.cfg.xLabel, l + p.pw / 2, H - 3);
+  ctx.save(); ctx.translate(13, t + p.ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle';
+  ctx.fillText(p.cfg.yLabel, 0, 0); ctx.restore();
+  if (p.cfg.yRel) {
+    ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillStyle = '#6b7280'; ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText('100% = ' + fmtInt(p.dmax), W - r - 2, 2);
+  }
+}
+
+function triangle(ctx, x, y, s, color) {
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.moveTo(x, y); ctx.lineTo(x - s, y - s * 1.5); ctx.lineTo(x + s, y - s * 1.5); ctx.closePath(); ctx.fill();
+}
+
+/* ---------- chromatogram ---------- */
+const chromCfg = {
+  xLabel: 'Retentionstid (min)', yLabel: 'Intensitet', headroom: 1.08, minWidth: 0.02,
+  emptyText: () => 'Inga data',
+  fullRange() {
+    const S = state; if (!S.spectra.length) return null;
+    let a = Infinity, b = -Infinity;
+    for (const s of S.spectra) { if (s.rt < a) a = s.rt; if (s.rt > b) b = s.rt; }
+    if (b <= a) b = a + 1;
+    const pad = (b - a) * 0.01; return [a - pad, b + pad];
+  },
+  series() { return state.xic ? state.xic.y : state.bpc; },
+  yMax(p) {
+    const y = this.series(), rt = state.rt1; if (!y || !y.length) return 1;
+    const lo = lowerBound(rt, p.xr[0]), hi = upperBound(rt, p.xr[1]);
+    let m = 0; for (let i = lo; i < hi; i++) if (y[i] > m) m = y[i];
+    return m;
+  },
+  draw(ctx, p) {
+    const S = state, rt = S.rt1;
+    const lo = Math.max(0, lowerBound(rt, p.xr[0]) - 1), hi = Math.min(rt.length, upperBound(rt, p.xr[1]) + 1);
+    const area = (y, scale, fill, stroke, lw) => {
+      if (hi - lo < 1) return;
+      ctx.beginPath(); ctx.moveTo(p.px(rt[lo]), p.py(0));
+      for (let i = lo; i < hi; i++) ctx.lineTo(p.px(rt[i]), p.py(y[i] * scale));
+      ctx.lineTo(p.px(rt[hi - 1]), p.py(0)); ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      ctx.beginPath();
+      for (let i = lo; i < hi; i++) { const X = p.px(rt[i]), Y = p.py(y[i] * scale); i === lo ? ctx.moveTo(X, Y) : ctx.lineTo(X, Y); }
+      ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke();
+    };
+    if (S.xic) {
+      // faint base peak chromatogram behind, scaled to the XIC height
+      const bg = S.bpc;
+      let m = 0; for (let i = lo; i < hi; i++) if (bg[i] > m) m = bg[i];
+      if (m > 0) area(bg, p.dmax / m, 'rgba(156,163,175,.12)', 'rgba(156,163,175,.6)', 1);
+      area(S.xic.y, 1, 'rgba(123,44,191,.15)', '#7b2cbf', 1.4);
+    } else {
+      area(this.series(), 1, 'rgba(29,95,158,.13)', '#1d5f9e', 1.2);
+    }
+    const y0 = p.H - p.m.b;
+    // legend
+    ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    const lx = p.m.l + 10; let ly = p.m.t + 2;
+    const leg = (c, t) => { ctx.fillStyle = c; ctx.fillRect(lx, ly + 3, 10, 10); ctx.fillStyle = '#374151'; ctx.fillText(t, lx + 15, ly + 1); ly += 17; };
+    if (S.xic) {
+      leg('#7b2cbf', `XIC m/z ${S.xic.mz.toFixed(4)} ± ${S.xic.ppm} ppm (max ${fmtInt(p.dmax)})`);
+      leg('rgba(156,163,175,.8)', 'Baspik (skalad)');
+    }
+    // selected scan line
+    const sel = S.selMs1 >= 0 ? S.spectra[S.selMs1] : null;
+    if (sel) {
+      const x = Math.round(p.px(sel.rt)) + .5;
+      ctx.strokeStyle = '#d62828'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(x, p.m.t); ctx.lineTo(x, y0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#d62828'; ctx.textAlign = x > p.W - 120 ? 'right' : 'left';
+      ctx.fillText(sel.rt.toFixed(2) + ' min', x + (x > p.W - 120 ? -5 : 5), p.m.t + 2);
+    }
+  },
+  nearest(t) {
+    const rt = state.rt1; let i = lowerBound(rt, t);
+    if (i >= rt.length || (i > 0 && t - rt[i - 1] < rt[i] - t)) i--;
+    return i;
+  },
+  hover(p, x) {
+    const S = state, rt = S.rt1; if (!rt.length) return null;
+    const i = this.nearest(p.ux(x)), y = this.series();
+    const html = `RT <b>${rt[i].toFixed(3)}</b> min<br>${S.xic ? 'XIC' : 'Baspik'}: ${fmtInt(y[i])}` +
+      `<br><span style="color:#93c5fd">Klicka för att visa masspektrumet</span>`;
+    return { x: p.px(rt[i]), y: p.py(y[i]), html };
+  },
+  drawHover(ctx, p, h) {
+    ctx.strokeStyle = 'rgba(17,24,39,.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(Math.round(h.x) + .5, p.m.t); ctx.lineTo(Math.round(h.x) + .5, p.H - p.m.b); ctx.stroke();
+    ctx.fillStyle = state.xic ? '#7b2cbf' : '#1d5f9e';
+    ctx.beginPath(); ctx.arc(h.x, h.y, 3.5, 0, 7); ctx.fill();
+  },
+  click(p, t) { if (state.ms1.length) selectMs1(state.ms1[this.nearest(t)]); }
+};
+
+/* ---------- spectra ---------- */
+function peakRange(s, xr) { return [lowerBound(s.mz, xr[0]), upperBound(s.mz, xr[1])]; }
+function nearestPeakIdx(s, mz, tol) {
+  const lo = lowerBound(s.mz, mz - tol), hi = upperBound(s.mz, mz + tol);
+  let best = -1; for (let i = lo; i < hi; i++) if (best < 0 || s.int[i] > s.int[best]) best = i;
+  return best;
+}
+
+function drawPeaks(ctx, p, s, color) {
+  const [lo, hi] = peakRange(s, p.xr), y0 = p.py(0);
+  ctx.strokeStyle = color; ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (s.centroid === false) {
+    const a = Math.max(0, lo - 1), b = Math.min(s.mz.length, hi + 1);
+    for (let i = a; i < b; i++) { const x = p.px(s.mz[i]), y = p.py(s.int[i]); i === a ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+  } else {
+    for (let i = lo; i < hi; i++) { const x = Math.round(p.px(s.mz[i])) + .5; ctx.moveTo(x, y0); ctx.lineTo(x, p.py(s.int[i])); }
+  }
+  ctx.stroke();
+}
+
+function drawLabels(ctx, p, s, reserved, decimals) {
+  const [lo, hi] = peakRange(s, p.xr);
+  let idx = [];
+  const prof = s.centroid === false;
+  for (let i = lo; i < hi; i++) {
+    if (prof && ((i > 0 && s.int[i] < s.int[i - 1]) || (i < s.mz.length - 1 && s.int[i] < s.int[i + 1]))) continue;
+    if (s.int[i] >= p.dmax * 0.03) idx.push(i);
+  }
+  idx.sort((a, b) => s.int[b] - s.int[a]);
+  idx = idx.slice(0, 300);
+  const boxes = reserved.slice();
+  const maxN = Math.max(4, Math.floor(p.pw / 55));
+  ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#374151';
+  let n = 0;
+  for (const i of idx) {
+    if (n >= maxN) break;
+    const txt = s.mz[i].toFixed(decimals), w = ctx.measureText(txt).width + 4;
+    const x = p.px(s.mz[i]), y = p.py(s.int[i]) - 2;
+    const box = [x - w / 2, y - 12, x + w / 2, y];
+    if (box[1] < 0) continue;
+    if (boxes.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+    boxes.push(box);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y); n++;
+  }
+}
+
+function spectrumHover(p, x) {
+  const s = state.spectra[state.selMs1]; if (!s || !s.mz.length) return null;
+  const tolMz = 6 * (p.xr[1] - p.xr[0]) / p.pw;
+  const i = nearestPeakIdx(s, p.ux(x), tolMz);
+  if (i < 0) return null;
+  let html = `m/z <b>${s.mz[i].toFixed(4)}</b><br>Intensitet ${fmtInt(s.int[i])} (${(100 * s.int[i] / p.dmax).toFixed(1)}%)`;
+  // LOTUS compounds whose ion matches this peak
+  const hits = peakHits(i);
+  if (hits.length) {
+    const MAXN = 6, names = hits.slice(0, MAXN).map(({ it, m }) => `${escHtml(it.name)} <span style="color:#d1d5db">${m.ion.lab}</span>`);
+    if (hits.length > MAXN) names.push(`och ${hits.length - MAXN} till`);
+    html += `<div style="margin-top:4px;color:#86efac">LOTUS-träff${hits.length > 1 ? 'ar' : ''}:</div>${names.join('<br>')}` +
+      `<div style="color:#c4b5fd;margin-top:3px">Klicka för att visa i listan till höger</div>`;
+  }
+  return { i, html, s, hits };
+}
+// [{it, m}] LOTUS compounds whose matched ion (any ticked ion) sits on peak i of the shown spectrum
+function peakHits(i) {
+  const out = [];
+  for (const it of lotus.items) {
+    for (const m of it.matches || []) if (m.i === i) out.push({ it, m });
+    if (it.weak && it.weak.i === i) out.push({ it, m: it.weak });
+  }
+  return out;
+}
+function escHtml(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function drawSpecHover(ctx, p, h, color) {
+  const x = Math.round(p.px(h.s.mz[h.i])) + .5, y = p.py(h.s.int[h.i]);
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x, p.py(0)); ctx.lineTo(x, y); ctx.stroke();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill();
+}
+
+const ms1Cfg = {
+  xLabel: 'm/z', yLabel: 'Relativ intensitet (%)', yRel: true, headroom: 1.16, minWidth: 0.05,
+  emptyText: () => 'Klicka i kromatogrammet för att visa ett spektrum',
+  spec() { return state.selMs1 >= 0 ? state.spectra[state.selMs1] : null; },
+  fullRange() {
+    const s = this.spec(); if (!s) return null;
+    let a = s.winLo, b = s.winHi;
+    if (a === null || b === null || !(b > a)) {
+      if (!s.mz.length) return [0, 1000];
+      a = s.mz[0]; b = s.mz[s.mz.length - 1]; const pad = Math.max(1, (b - a) * 0.03); a -= pad; b += pad;
+    }
+    return [Math.max(0, a), b];
+  },
+  yMax(p) { const s = this.spec(); const [lo, hi] = peakRange(s, p.xr); let m = 0; for (let i = lo; i < hi; i++) if (s.int[i] > m) m = s.int[i]; return m; },
+  draw(ctx, p) {
+    const s = this.spec(), reserved = [];
+    drawPeaks(ctx, p, s, '#374151');
+    // LOTUS compounds whose ion matches a peak: green markers, the picked one in red with its name
+    for (const it of lotus.items) {
+      if (!it.match || it.qid === lotus.sel || it.match.mz < p.xr[0] || it.match.mz > p.xr[1]) continue;
+      const x = p.px(it.match.mz), y = p.py(s.int[it.match.i]);
+      triangle(ctx, x, y - 3, 4, '#16a34a'); reserved.push([x - 5, y - 10, x + 5, y]);
+    }
+    const sel = lotus.items.find(it => it.qid === lotus.sel && it.mz !== null);
+    const pm = sel ? sel.match || sel.weak : null, picked = !!pm;   // matched peak, also a weak one
+    if (sel && sel.mz >= p.xr[0] && sel.mz <= p.xr[1]) {
+      const x = p.px(picked ? pm.mz : sel.mz), y = picked ? p.py(s.int[pm.i]) : p.m.t + 30;
+      ctx.strokeStyle = '#d62828';
+      if (picked) { ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, p.py(0)); ctx.lineTo(Math.round(x) + .5, y); ctx.stroke(); }
+      else { ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, p.py(0)); ctx.lineTo(Math.round(x) + .5, p.m.t); ctx.stroke(); ctx.setLineDash([]); }
+      triangle(ctx, x, y - 3, 6, '#d62828');
+      ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#d62828';
+      const txt = sel.name + ' ' + sel.ionLab + ' ' + sel.mz.toFixed(4) + (picked ? '' : ' (ingen topp här)');
+      const w = ctx.measureText(txt).width;
+      const tx = Math.min(Math.max(x, p.m.l + w / 2 + 2), p.W - p.m.r - w / 2 - 2), ty = Math.max(y - 13, 26);
+      ctx.fillText(txt, tx, ty); reserved.push([tx - w / 2 - 3, ty - 14, tx + w / 2 + 3, y]);
+    }
+    drawLabels(ctx, p, s, reserved, 4);
+    if (!s.mz.length) { ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'center'; ctx.fillText('(tomt spektrum)', p.m.l + p.pw / 2, p.m.t + p.ph / 2); }
+  },
+  hover(p, x) { return spectrumHover(p, x); },
+  drawHover(ctx, p, h) { drawSpecHover(ctx, p, h, h.hits && h.hits.length ? '#16a34a' : '#7b2cbf'); },
+  // clicking a peak with LOTUS hits highlights those compounds in the list (no XIC: students type the m/z themselves)
+  click(p, mz) {
+    const h = this.spec() && spectrumHover(p, p.px(mz));
+    if (h && h.hits.length) lotusHighlight([...new Set(h.hits.map(x => x.it.qid))], h.s.mz[h.i]);
+  }
+};
+
+const chromPlot = new Plot($('#chrom'), chromCfg);
+const ms1Plot = new Plot($('#ms1'), ms1Cfg);
+for (const [plot, btn] of [[chromPlot, '#chromReset'], [ms1Plot, '#ms1Reset']]) {
+  plot.resetBtn = $(btn);
+  plot.resetBtn.onclick = () => { plot.view = null; plot.render(); };
+  plot.resetBtn.disabled = true;
+}
+
+/* =====================================================================
+   SELECTION & UI
+   ===================================================================== */
+function selectMs1(k) {
+  // keep the m/z zoom while stepping through scans
+  state.selMs1 = k; ms1Plot.hover = null;
+  lotusClearHighlight();   // highlighted compounds belong to a peak of the previous scan
+  updateInfo(); chromPlot.render();
+  if (lotus.items.length) lotusRender(); else ms1Plot.render();
+}
+
+function updateInfo() {
+  const S = state;
+  const m1 = S.selMs1 >= 0 ? S.spectra[S.selMs1] : null;
+  const pol = s => s.polarity === '+' ? ' · positiv jonisering' : s.polarity ? ' · negativ jonisering' : '';
+  $('#ms1Info').textContent = m1 ? `skanning ${m1.scan ?? '?'} · RT ${m1.rt.toFixed(3)} min${pol(m1)}` : '';
+  $('#ms1Info').title = m1 && m1.filter ? m1.filter : '';
+  const pos = S.ms1.indexOf(S.selMs1);
+  $('#prevBtn').disabled = pos <= 0;
+  $('#nextBtn').disabled = pos < 0 || pos >= S.ms1.length - 1;
+}
+
+function step(d) {
+  const S = state; if (!S.ms1.length) return;
+  let pos = S.ms1.indexOf(S.selMs1);
+  pos = pos < 0 ? 0 : Math.min(S.ms1.length - 1, Math.max(0, pos + d));
+  selectMs1(S.ms1[pos]);
+}
+
+/* ---- XIC ---- */
+function runXic() {
+  const mz = parseFloat($('#xicMz').value), ppm = parseFloat($('#xicPpm').value) || 10;
+  if (!(mz > 0)) { toast('Ange ett m/z-värde först'); return; }
+  const S = state, tol = mz * ppm * 1e-6, y = new Float64Array(S.ms1.length);
+  S.ms1.forEach((k, j) => {
+    const s = S.spectra[k];
+    const lo = lowerBound(s.mz, mz - tol), hi = upperBound(s.mz, mz + tol);
+    let v = 0; for (let i = lo; i < hi; i++) v += s.int[i];
+    y[j] = v;
+  });
+  S.xic = { mz, ppm, y };
+  $('#xicClear').disabled = false;
+  $('#chromHint').textContent = 'XIC visas. Klicka i kromatogrammet för att visa masspektrumet vid den retentionstiden.';
+  chromPlot.render();
+}
+function clearXic(render = true) {
+  state.xic = null; $('#xicClear').disabled = true;
+  $('#chromHint').textContent = 'Klicka för att visa masspektrumet · dra för att zooma · dubbelklicka för att återställa';
+  if (render) chromPlot.render();
+}
+
+/* =====================================================================
+   LOTUS natural products, queried live from Wikidata
+   ===================================================================== */
+// ion m/z = n·M + d (singly charged)
+const ION = {
+  'M+H':    { n: 1, d: 1.007276,   pos: true,  lab: '[M+H]⁺' },
+  'M+Na':   { n: 1, d: 22.989218,  pos: true,  lab: '[M+Na]⁺' },
+  '2M+H':   { n: 2, d: 1.007276,   pos: true,  lab: '[2M+H]⁺' },
+  '2M+Na':  { n: 2, d: 22.989218,  pos: true,  lab: '[2M+Na]⁺' },
+  'M-H':    { n: 1, d: -1.007276,  pos: false, lab: '[M−H]⁻' },
+  'M+Cl':   { n: 1, d: 34.969402,  pos: false, lab: '[M+Cl]⁻' },
+  'M+HCOO': { n: 1, d: 44.998201,  pos: false, lab: '[M+HCOO]⁻' },
+  '2M-H':   { n: 2, d: -1.007276,  pos: false, lab: '[2M−H]⁻' }
+};
+// ticked ions that fit the polarity of the shown scan
+function selectedIons() {
+  const s = state.selMs1 >= 0 ? state.spectra[state.selMs1] : null;
+  const pos = !(s && s.polarity === '−');
+  return [...document.querySelectorAll('#lotusIons input:checked')].map(cb => ION[cb.value]).filter(o => o && o.pos === pos);
+}
+const lotus = { taxon: '', items: [], sel: null, busy: false, hl: new Set(), hlMz: null };
+const MONO = { H: 1.00782503, C: 12, N: 14.00307401, O: 15.99491462, S: 31.97207069, P: 30.97376151, F: 18.99840320,
+  Cl: 34.96885271, Br: 78.9183376, I: 126.904468, Na: 22.98976966, K: 38.9637069, Si: 27.97692653, B: 11.0093055,
+  Se: 79.9165218, Fe: 55.9349375, Mg: 23.9850419, Co: 58.9332002, Cu: 62.9296011, Zn: 63.9291466, As: 74.9215964 };
+const SUBS = '₀₁₂₃₄₅₆₇₈₉', SUPS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+// Wikidata formulas use Unicode sub/superscripts, e.g. "C₁₅H₁₁O₅⁺"
+function parseFormula(f) {
+  const ch = f.match(/([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])\s*$/);
+  let charge = 0;
+  if (ch) { const n = ch[1] ? +[...ch[1]].map(c => SUPS.indexOf(c)).join('') : 1; charge = ch[2] === '⁺' ? n : -n; }
+  const plain = f.replace(/[₀-₉]/g, c => SUBS.indexOf(c)).replace(/[⁰-⁹⁺⁻¹²³\s]/g, '');
+  return { plain, charge };
+}
+function monoMass(plain, charge) {
+  let m = 0;
+  for (const [, el, n] of plain.matchAll(/([A-Z][a-z]?)(\d*)/g)) {
+    if (!(el in MONO)) return null;
+    m += MONO[el] * (n ? +n : 1);
+  }
+  return m - charge * 0.00054858;
+}
+// [{lab, mz}] for one compound and the chosen ions
+function ionsOf(it, ions) {
+  if (it.mass === null || !ions.length) return [];
+  if (it.charge === 0) return ions.map(o => ({ lab: o.lab, mz: o.n * it.mass + o.d }));
+  // permanently charged compounds (e.g. anthocyanidins) are already ions
+  return (it.charge > 0) === ions[0].pos && Math.abs(it.charge) === 1 ? [{ lab: it.charge > 0 ? 'M⁺' : 'M⁻', mz: it.mass }] : [];
+}
+// automatic matches need a peak of at least this many % of the base peak (set in the panel, 5 % by default)
+function minRelPct() { const v = parseFloat($('#lotusMinRel').value); return isFinite(v) && v >= 0 ? Math.min(v, 100) : 5; }
+function lotusMatch(ion, s, minRel = minRelPct() / 100) {
+  if (!s || !s.mz.length) return null;
+  const ppm = parseFloat($('#xicPpm').value) || 10;
+  const i = nearestPeakIdx(s, ion.mz, ion.mz * ppm * 1e-6);
+  if (i < 0) return null;
+  const rel = s.int[i] / (s.bpi || 1);
+  if (rel < minRel) return null;
+  return { ion, i, mz: s.mz[i], ppm: (s.mz[i] - ion.mz) / ion.mz * 1e6, rel };
+}
+function lotusSetStatus(html) { $('#lotusStatus').innerHTML = html; }
+
+// "Ephedra sinica Stapf" -> "Ephedra sinica", "Ephedra L." -> "Ephedra",
+// "ephedra SINICA var. xyz (Author)" -> "Ephedra sinica var. xyz". Returns null if not a usable name.
+function cleanTaxonName(typed) {
+  if (!/^[A-Za-z][A-Za-z .()&,-]{0,120}$/.test(typed)) return null;
+  const parts = typed.split(' '), keep = [parts[0]];
+  for (let i = 1; i < parts.length; i++) {
+    const w = parts[i];
+    if (/^(var|subsp|f)\.$/i.test(w) && parts[i + 1] && /^[A-Za-z-]+$/.test(parts[i + 1])) {
+      keep.push(w.toLowerCase(), parts[i + 1].toLowerCase()); i++; continue;
+    }
+    if (keep.length >= 2 || !/^[A-Za-z-]+$/.test(w)) break;   // the rest is an author citation
+    keep.push(w.toLowerCase());
+  }
+  const name = keep.join(' ');
+  if (!/^[A-Za-z][A-Za-z .-]*$/.test(name) || name.length < 2) return null;
+  return name[0].toUpperCase() + name.slice(1).toLowerCase();
+}
+
+async function lotusSearch() {
+  if (lotus.busy) return;
+  const typed = $('#lotusTaxon').value.trim().replace(/\s+/g, ' ');
+  if (!typed) return;
+  const name = cleanTaxonName(typed);
+  if (!name) { lotusSetStatus('Skriv ett vetenskapligt namn med latinska bokstäver, t.ex. <i>Ephedra</i> eller <i>Ephedra sinica</i>.'); return; }
+  const query = `SELECT DISTINCT ?compound ?compoundLabel ?formula ?mass ?smiles ?isosmiles WHERE {
+  ?root wdt:P225 "${name}".
+  ?taxon wdt:P171* ?root.
+  ?compound wdt:P703 ?taxon.
+  OPTIONAL { ?compound wdt:P274 ?formula }
+  OPTIONAL { ?compound wdt:P2067 ?mass }
+  OPTIONAL { ?compound wdt:P233 ?smiles }
+  OPTIONAL { ?compound wdt:P2017 ?isosmiles }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
+}`;
+  lotus.busy = true; $('#lotusBtn').disabled = true;
+  lotus.items = []; lotus.sel = null; lotusClearHighlight(); $('#lotusList').textContent = ''; $('#lotusUnsel').hidden = true; ms1Plot.render();
+  lotusSetStatus(`Söker efter föreningar från <i>${name}</i> i Wikidata… Stora släkten kan ta upp till en halv minut.`);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 65000);
+  try {
+    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query),
+      { headers: { Accept: 'application/sparql-results+json' }, signal: ctl.signal });
+    if (!r.ok) throw new Error(r.status === 429 ? 'för många sökningar just nu, vänta en stund och försök igen'
+      : r.status >= 500 ? 'Wikidata hann inte svara (för stort släkte eller tillfälligt fel)' : 'HTTP ' + r.status);
+    const rows = (await r.json()).results.bindings;
+    const byQ = new Map();
+    for (const b of rows) {
+      const qid = b.compound.value.split('/').pop();
+      if (byQ.has(qid)) continue;
+      const f = b.formula ? b.formula.value : '';
+      const { plain, charge } = parseFormula(f);
+      let mass = b.mass ? parseFloat(b.mass.value) : NaN;
+      if (!isFinite(mass)) mass = plain ? monoMass(plain, charge) : null;
+      const label = b.compoundLabel ? b.compoundLabel.value : qid;
+      byQ.set(qid, { qid, name: /^Q\d+$/.test(label) ? '(namn saknas)' : label, formula: f, charge,
+        mass: isFinite(mass) ? mass : null, smiles: (b.smiles || b.isosmiles || {}).value || '' });
+    }
+    lotus.items = [...byQ.values()];
+    lotus.taxon = name;
+    if (!lotus.items.length) lotusSetStatus(`Inga föreningar hittades för <i>${name}</i>. Kontrollera stavningen (vetenskapligt namn, t.ex. <i>Ephedra</i>).`);
+    else lotusRender();
+  } catch (e) {
+    lotusSetStatus('Sökningen misslyckades: ' + (e.name === 'AbortError' ? 'Wikidata svarade inte inom en minut' : e.message) + '.');
+  } finally {
+    clearTimeout(timer); lotus.busy = false; $('#lotusBtn').disabled = false;
+  }
+}
+
+function lotusRender() {
+  const list = $('#lotusList');
+  $('#lotusUnsel').hidden = !lotus.sel;
+  if (!lotus.items.length) { list.textContent = ''; ms1Plot.render(); return; }
+  const s = state.selMs1 >= 0 ? state.spectra[state.selMs1] : null;
+  const chosen = selectedIons();
+  for (const it of lotus.items) {
+    it.ions = ionsOf(it, chosen);
+    it.matches = it.ions.map(o => lotusMatch(o, s)).filter(Boolean).sort((a, b) => b.rel - a.rel);
+    it.match = it.matches[0] || null;                       // strongest matching ion
+    // a compound the student picked is also shown on a weaker peak (below the automatic limit)
+    it.weak = !it.match && it.qid === lotus.sel
+      ? it.ions.map(o => lotusMatch(o, s, 0)).filter(Boolean).sort((a, b) => b.rel - a.rel)[0] || null : null;
+    const shown = it.match ? it.match.ion : it.weak ? it.weak.ion : it.ions[0];   // ion used for the XIC and the red marker
+    it.mz = shown ? shown.mz : null; it.ionLab = shown ? shown.lab : '';
+  }
+  const nMatch = lotus.items.filter(it => it.match).length;
+  let rows = $('#lotusOnly').checked ? lotus.items.filter(it => it.match) : lotus.items.slice();
+  if (lotus.hl.size) rows = rows.concat(lotus.items.filter(it => lotus.hl.has(it.qid) && !rows.includes(it)));
+  rows.sort((a, b) => lotus.hl.has(b.qid) - lotus.hl.has(a.qid) ||
+    (b.match ? b.match.rel : -1) - (a.match ? a.match.rel : -1) || (a.mass ?? 1e9) - (b.mass ?? 1e9));
+  const ppm = parseFloat($('#xicPpm').value) || 10;
+  const labs = chosen.map(o => o.lab);
+  const ionTxt = labs.length === 1 ? 'som ' + labs[0] : 'som ' + labs.slice(0, -1).join(', ') + ' eller ' + labs[labs.length - 1];
+  lotusSetStatus((lotus.hl.size ? `<div class="lhl">Toppen vid m/z ${lotus.hlMz.toFixed(4)}: ${lotus.hl.size} ` +
+    `förening${lotus.hl.size > 1 ? 'ar' : ''} överst i listan (gul ram). <a href="#" id="lotusHlClear">Ta bort</a></div>` : '') +
+    `<b>${lotus.items.length.toLocaleString('sv-SE')}</b> föreningar från <i>${lotus.taxon}</i>. ` +
+    (labs.length ? `<b style="color:#15803d">${nMatch}</b> har en topp ${ionTxt} i den visade skanningen ` +
+    `(± ${ppm} ppm, minst ${minRelPct()} % av baspiken). Klicka på en förening för att se den även på en svagare topp. En träff betyder bara att massan stämmer, inte att föreningen är identifierad.`
+    : '<b>Kryssa i minst en jontyp ovan</b> för att jämföra med spektrumet.'));
+  const MAX = 300, frag = document.createDocumentFragment();
+  for (const it of rows.slice(0, MAX)) {
+    const row = document.createElement('div');
+    row.className = 'lrow' + (it.match ? ' match' : '') + (lotus.sel === it.qid ? ' sel' : '') + (lotus.hl.has(it.qid) ? ' hl' : '');
+    let pic;
+    if (it.smiles) {
+      pic = document.createElement('img'); pic.loading = 'lazy'; pic.alt = ''; pic.className = 'pic';
+      pic.src = 'https://www.simolecule.com/cdkdepict/depict/bot/svg?smi=' + encodeURIComponent(it.smiles) +
+        '&w=-1&h=-1&abbr=on&hdisp=bridgehead&zoom=1.4';
+      pic.onerror = () => { pic.style.visibility = 'hidden'; };
+    } else { pic = document.createElement('div'); pic.className = 'pic'; }
+    const txt = document.createElement('div');
+    const nm = document.createElement('div'); nm.className = 'lname'; nm.textContent = it.name;
+    const wd = document.createElement('a'); wd.href = 'https://www.wikidata.org/wiki/' + it.qid; wd.target = '_blank'; wd.rel = 'noopener';
+    wd.textContent = '↗'; wd.title = 'Öppna i Wikidata (' + it.qid + ')'; wd.onclick = e => e.stopPropagation();
+    nm.append(wd);
+    const meta = document.createElement('div'); meta.className = 'lmeta';
+    meta.textContent = (it.formula || '?') + ' · M = ' + (it.mass !== null ? it.mass.toFixed(4) : '?');
+    const li = document.createElement('div'); li.className = 'lions';
+    li.textContent = it.ions.length ? it.ions.map(o => o.lab + ' ' + o.mz.toFixed(4)).join(' · ')
+      : labs.length ? 'ingen av de valda jonerna i detta läge' : '';
+    txt.append(nm, meta, li);
+    for (const m of it.matches) {
+      const mt = document.createElement('div'); mt.className = 'lmatch';
+      mt.textContent = `✓ ${m.ion.lab}: topp vid m/z ${m.mz.toFixed(4)} (${m.ppm >= 0 ? '+' : ''}${m.ppm.toFixed(1)} ppm, ${(100 * m.rel).toFixed(1)} %)`;
+      txt.append(mt);
+    }
+    if (it.weak) {
+      const m = it.weak, mt = document.createElement('div'); mt.className = 'lions';
+      mt.textContent = `Svag topp för ${m.ion.lab} vid m/z ${m.mz.toFixed(4)} (${m.ppm >= 0 ? '+' : ''}${m.ppm.toFixed(1)} ppm, ${(100 * m.rel).toFixed(1)} %, under gränsen ${minRelPct()} %)`;
+      txt.append(mt);
+    }
+    row.append(pic, txt);
+    row.onclick = () => lotusPick(it);
+    frag.append(row);
+  }
+  if (rows.length > MAX) {
+    const more = document.createElement('div'); more.className = 'lmore';
+    more.textContent = `Visar ${MAX} av ${rows.length.toLocaleString('sv-SE')}. Kryssa i ”Visa bara träffar i spektrumet” för att korta listan.`;
+    frag.append(more);
+  } else if (!rows.length) {
+    const more = document.createElement('div'); more.className = 'lmore';
+    more.textContent = 'Inga föreningar matchar en topp i den här skanningen. Klicka i kromatogrammet för att välja en annan retentionstid.';
+    frag.append(more);
+  }
+  const top = list.scrollTop;
+  list.textContent = ''; list.append(frag); list.scrollTop = top;
+  ms1Plot.render();
+}
+
+// compounds behind a clicked spectrum peak: put them at the top of the list with a yellow frame
+function lotusHighlight(qids, mz) {
+  lotus.hl = new Set(qids); lotus.hlMz = mz;
+  lotusRender();
+  const list = $('#lotusList');
+  list.scrollTo({ top: 0, behavior: 'smooth' });
+  for (const r of list.querySelectorAll('.lrow.hl')) r.classList.add('flash');
+  $('#lotus').scrollIntoView({ block: 'nearest', behavior: 'smooth' });   // on narrow screens the panel is below
+}
+function lotusClearHighlight() { lotus.hl = new Set(); lotus.hlMz = null; }
+
+function lotusUnpick() {
+  const it = lotus.items.find(x => x.qid === lotus.sel);
+  lotus.sel = null;
+  // also remove the XIC if it is still the one the compound opened
+  if (it && it.mz !== null && state.xic && Math.abs(state.xic.mz - it.mz) < 1e-4) clearXic();
+  lotusRender();
+}
+
+function lotusPick(it) {
+  if (lotus.sel === it.qid) { lotusUnpick(); return; }   // clicking the marked compound again removes the mark
+  if (it.mz === null) { toast('Föreningen bildar ingen av de valda jonerna i detta läge'); return; }
+  lotus.sel = it.qid;
+  $('#xicMz').value = it.mz.toFixed(4);
+  runXic();
+  ms1Plot.view = [it.mz - 3, it.mz + 5];   // show the isotope pattern
+  lotusRender();
+}
+
+/* ---- copy peaks ---- */
+async function copyPeaks(k, label) {
+  if (k < 0) return;
+  const s = state.spectra[k];
+  const lines = ['m/z\tintensitet'];
+  for (let i = 0; i < s.mz.length; i++) lines.push(s.mz[i].toFixed(5) + '\t' + Math.round(s.int[i] * 100) / 100);
+  const txt = lines.join('\n');
+  try { await navigator.clipboard.writeText(txt); toast(`Kopierade ${s.mz.length} ${label}-toppar till urklipp`); }
+  catch (e) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+    a.download = `skanning${s.scan}_${label}.txt`; a.click(); toast('Topplistan sparades som en textfil');
+  }
+}
+
+/* ---- events ---- */
+function openFile(f) { if (f) loadStream(f.name, f.size, f.stream()); }
+$('#openBtn').onclick = () => $('#fileInput').click();
+$('#drop').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+window.addEventListener('drop', e => {
+  e.preventDefault(); document.body.classList.remove('dragging');
+  const f = e.dataTransfer.files[0];
+  if (f) { $('#landing').style.display = 'block'; $('#app').style.display = 'none'; openFile(f); }
+});
+$('#fileInput').addEventListener('click', () => {});
+$('#xicBtn').onclick = runXic;
+$('#xicMz').addEventListener('keydown', e => { if (e.key === 'Enter') runXic(); });
+$('#xicPpm').addEventListener('keydown', e => { if (e.key === 'Enter') runXic(); });
+$('#xicClear').onclick = () => clearXic();
+$('#prevBtn').onclick = () => step(-1);
+$('#nextBtn').onclick = () => step(1);
+$('#copyMs1').onclick = () => copyPeaks(state.selMs1, 'MS1');
+$('#lotusForm').onsubmit = e => { e.preventDefault(); lotusSearch(); };
+$('#lotusIons').addEventListener('change', () => { if (lotus.items.length) lotusRender(); });
+$('#lotusOnly').onchange = () => lotusRender();
+$('#lotusMinRel').addEventListener('input', () => { if (lotus.items.length) lotusRender(); });
+$('#lotusUnsel').onclick = () => lotusUnpick();
+$('#lotusStatus').addEventListener('click', e => {
+  if (e.target.id === 'lotusHlClear') { e.preventDefault(); lotusClearHighlight(); lotusRender(); }
+});
+$('#xicPpm').addEventListener('change', () => { if (lotus.items.length) lotusRender(); });
+window.addEventListener('keydown', e => {
+  if (/^(INPUT|SELECT)$/.test(e.target.tagName) || $('#app').style.display !== 'block') return;
+  if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+  if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+  if (e.key === 'Escape' && lotus.sel) lotusUnpick();
+});
+
+// Open a file shipped next to this page, e.g.  index.html?data=data/sample.mzML
+(async () => {
+  const p = new URLSearchParams(location.search).get('data');
+  if (!p) return;
+  try {
+    $('#progressWrap').style.display = 'block'; setProgress(0, 'Hämtar ' + p + '…');
+    const r = await fetch(p);
+    if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
+    await loadStream(p.split('/').pop(), +(r.headers.get('content-length') || 0), r.body);
+  } catch (e) {
+    $('#loadError').textContent = 'Kunde inte ladda ' + p + ': ' + e.message;
+    $('#progressWrap').style.display = 'none';
+  }
+})();
+</script>
+</body>
+</html>
