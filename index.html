@@ -936,13 +936,30 @@ const ms1Cfg = {
     const s = this.spec(), reserved = [];
     drawPeaks(ctx, p, s, '#374151');
     // LOTUS compounds whose ion matches a peak: green markers, the picked one in red with its name
+    // every matching ion gets a marker ([M+H]⁺, [M+Na]⁺, … of the same compound), one per peak
+    const greenPeaks = new Set();
     for (const it of lotus.items) {
-      if (!it.match || it.qid === lotus.sel || it.match.mz < p.xr[0] || it.match.mz > p.xr[1]) continue;
-      const x = p.px(it.match.mz), y = p.py(s.int[it.match.i]);
-      triangle(ctx, x, y - 3, 4, '#16a34a'); reserved.push([x - 5, y - 10, x + 5, y]);
+      if (it.qid === lotus.sel) continue;
+      for (const m of it.matches || []) if (m.mz >= p.xr[0] && m.mz <= p.xr[1]) greenPeaks.add(m.i);
     }
     const sel = lotus.items.find(it => it.qid === lotus.sel && it.mz !== null);
     const pm = sel ? sel.match || sel.weak : null, picked = !!pm;   // matched peak, also a weak one
+    // the picked compound's other matching ions: red markers with the ion name
+    const redPeaks = new Map();
+    if (sel) for (const m of sel.matches || []) if (m !== pm && m.mz >= p.xr[0] && m.mz <= p.xr[1]) redPeaks.set(m.i, m);
+    for (const i of greenPeaks) {
+      if (redPeaks.has(i) || (pm && pm.i === i)) continue;
+      const x = p.px(s.mz[i]), y = p.py(s.int[i]);
+      triangle(ctx, x, y - 3, 4, '#16a34a'); reserved.push([x - 5, y - 10, x + 5, y]);
+    }
+    for (const [i, m] of redPeaks) {
+      const x = p.px(s.mz[i]), y = p.py(s.int[i]);
+      ctx.strokeStyle = '#d62828'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, p.py(0)); ctx.lineTo(Math.round(x) + .5, y); ctx.stroke();
+      triangle(ctx, x, y - 3, 5, '#d62828');
+      ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#d62828';
+      const t = m.ion.lab, w = ctx.measureText(t).width, ty = Math.max(y - 10, 24);
+      ctx.fillText(t, x, ty); reserved.push([x - w / 2 - 3, ty - 13, x + w / 2 + 3, y]);
+    }
     if (sel && sel.mz >= p.xr[0] && sel.mz <= p.xr[1]) {
       const x = p.px(picked ? pm.mz : sel.mz), y = picked ? p.py(s.int[pm.i]) : p.m.t + 30;
       ctx.strokeStyle = '#d62828';
