@@ -93,7 +93,7 @@
   .ions label { font-size: 12.5px; white-space: nowrap; }
   .lions { font-size: 12px; color: #4b5563; margin-top: 1px; }
   .lform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
-  #lotusMinRel { width: 56px; }
+  #lotusMinRel, #lotusPpm { width: 56px; }
   #lotusTaxon { flex: 1; min-width: 150px; }
   #lotusStatus { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
   .lhl { background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; border-radius: 6px; padding: 4px 8px; margin-bottom: 6px; }
@@ -230,6 +230,10 @@
     <div class="lform">
       <label title="Hur hög en topp måste vara (i procent av baspiken) för att räknas som träff">Träff vid topp ≥
         <input type="number" id="lotusMinRel" value="5" min="0" max="100" step="1"> % av baspiken</label>
+    </div>
+    <div class="lform">
+      <label title="Största tillåtna skillnad mellan uppmätt och beräknad m/z (1–20 ppm)">Massfel ≤
+        <input type="number" id="lotusPpm" value="10" min="1" max="20" step="1"> ppm</label>
     </div>
     <div class="lform">
       <label><input type="checkbox" id="lotusOnly"> Visa bara träffar i spektrumet</label>
@@ -1093,10 +1097,12 @@ function ionsOf(it, ions) {
   return (it.charge > 0) === ions[0].pos && Math.abs(it.charge) === 1 ? [{ lab: it.charge > 0 ? 'M⁺' : 'M⁻', mz: it.mass }] : [];
 }
 // automatic matches need a peak of at least this many % of the base peak (set in the panel, 5 % by default)
+// mass tolerance for LOTUS matches, 10 ppm by default, at most 20 ppm
+function lotusPpm() { const v = parseFloat($('#lotusPpm').value); return isFinite(v) && v > 0 ? Math.min(v, 20) : 10; }
 function minRelPct() { const v = parseFloat($('#lotusMinRel').value); return isFinite(v) && v >= 0 ? Math.min(v, 100) : 5; }
 function lotusMatch(ion, s, minRel = minRelPct() / 100) {
   if (!s || !s.mz.length) return null;
-  const ppm = parseFloat($('#xicPpm').value) || 10;
+  const ppm = lotusPpm();
   const i = nearestPeakIdx(s, ion.mz, ion.mz * ppm * 1e-6);
   if (i < 0) return null;
   const rel = s.int[i] / (s.bpi || 1);
@@ -1205,7 +1211,7 @@ function lotusRender() {
   if (lotus.hl.size) rows = rows.concat(lotus.items.filter(it => lotus.hl.has(it.qid) && !rows.includes(it)));
   rows.sort((a, b) => lotus.hl.has(b.qid) - lotus.hl.has(a.qid) ||
     (b.match ? b.match.rel : -1) - (a.match ? a.match.rel : -1) || (a.mass ?? 1e9) - (b.mass ?? 1e9));
-  const ppm = parseFloat($('#xicPpm').value) || 10;
+  const ppm = lotusPpm();
   const labs = chosen.map(o => o.lab);
   const ionTxt = labs.length === 1 ? 'som ' + labs[0] : 'som ' + labs.slice(0, -1).join(', ') + ' eller ' + labs[labs.length - 1];
   lotusSetStatus((lotus.hl.size ? `<div class="lhl">Toppen vid m/z ${lotus.hlMz.toFixed(4)}: ${lotus.hl.size} ` +
@@ -1336,7 +1342,8 @@ $('#lotusUnsel').onclick = () => lotusUnpick();
 $('#lotusStatus').addEventListener('click', e => {
   if (e.target.id === 'lotusHlClear') { e.preventDefault(); lotusClearHighlight(); lotusRender(); }
 });
-$('#xicPpm').addEventListener('change', () => { if (lotus.items.length) lotusRender(); });
+$('#lotusPpm').addEventListener('input', () => { if (lotus.items.length) lotusRender(); });
+$('#lotusPpm').addEventListener('change', e => { e.target.value = lotusPpm(); });   // show the value actually used (1–20)
 window.addEventListener('keydown', e => {
   if (/^(INPUT|SELECT)$/.test(e.target.tagName) || $('#app').style.display !== 'block') return;
   if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
